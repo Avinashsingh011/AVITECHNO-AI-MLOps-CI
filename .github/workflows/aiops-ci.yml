@@ -58,11 +58,34 @@ jobs:
           docker run -d --name ci-smoke \
             -p 127.0.0.1:18000:8000 "$IMAGE"
 
-          curl --fail --retry 20 \
-            --retry-connrefused --retry-delay 3 \
-            http://127.0.0.1:18000/readyz
+          ready=0
 
-          python -c "import json,urllib.request,os; r=json.load(urllib.request.urlopen('http://127.0.0.1:18000/model')); assert r['version']==os.environ['MODEL_VERSION']"
+          for attempt in {1..40}; do
+            echo "Readiness attempt $attempt/40"
+
+            if curl -fsS --connect-timeout 2 --max-time 5 \
+              http://127.0.0.1:18000/readyz; then
+              ready=1
+              break
+            fi
+
+            if [ "$(docker inspect -f '{{.State.Running}}' ci-smoke)" != "true" ]; then
+              docker logs ci-smoke
+              exit 1
+            fi
+
+            sleep 3
+          done
+
+          if [ "$ready" != "1" ]; then
+            docker logs ci-smoke
+            exit 1
+          fi
+
+          python -c "import json,urllib.request,os; r=json.load(urllib.request.urlopen('http://127.0.0.1:18000/model', timeout=10)); assert r['version']==os.environ['MODEL_VERSION']; print('Model version verified:', r['version'])"
+
+          echo "Container smoke test PASSED"
+
 
       - name: Cleanup test container
         if: always()
@@ -88,3 +111,4 @@ jobs:
       - name: Logout from registry
         if: always()
         run: docker logout ghcr.io
+
