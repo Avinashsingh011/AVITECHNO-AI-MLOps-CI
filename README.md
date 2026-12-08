@@ -352,3 +352,21 @@ secrets, a shared user store, identity-based document ACLs and audit logs.
 This local lab deliberately refuses APP_ENV=production with RBAC enabled.
 Do not enable it in the existing Kubernetes manifest yet; Prometheus
 requires a separate authenticated machine identity in that mode.
+
+### Recover local lab credentials
+
+If account creation reports a password mismatch, retry the add command
+for that account only. To recover an existing account, use the local
+operator CLI:
+
+```powershell
+$env:APP_USER_DB = "$PWD\knowledge-private\auth.db"
+& $Python -m app.access reset-password labadmin
+& $Python -m app.access verify-password labadmin
+```
+
+The reset preserves the account role and active status, replaces its
+salt/hash, and increments the revision (invalidating existing tokens).
+The verification command checks the password locally without issuing or
+printing a JWT. Never paste passwords or tokens into chat or command-line
+arguments. Do not delete the existing database to recover access.

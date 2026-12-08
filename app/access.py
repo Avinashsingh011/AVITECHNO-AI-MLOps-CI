@@ -69,6 +69,27 @@ class UserStore:
         with closing(self.connect(readonly=True)) as c:
             return [dict(r) for r in c.execute("SELECT username,role,active FROM users ORDER BY username")]
 
+    def reset_password(self,username,password):
+        username=normalize(username)
+        if not 12<=len(password)<=128:
+            raise ValueError("Use a password of 12–128 characters")
+        salt=secrets.token_bytes(16)
+        digest=derive(password,salt)
+        with closing(self.connect()) as c,c:
+            if c.execute("UPDATE users SET salt=?,digest=?,revision=revision+1 WHERE username=?",
+                         (salt,digest,username)).rowcount!=1:
+                raise ValueError("Unknown username")
+
+    def verify_credentials(self,username,password):
+        try:
+            user=self.get(normalize(username))
+        except ValueError:
+            user=None
+        salt=user["salt"] if user else b"\0"*16
+        expected=user["digest"] if user else b"\0"*32
+        valid=hmac.compare_digest(derive(password,salt),expected)
+        return user if user and user["active"] and valid else None
+
     def set_active(self,username,active):
         with closing(self.connect()) as c,c:
             if c.execute("UPDATE users SET active=?,revision=revision+1 WHERE username=?",(int(active),normalize(username))).rowcount!=1:
@@ -103,14 +124,8 @@ class Access:
             if len(self._attempts)>=12:
                 raise BlockingIOError("Login rate limit")
             self._attempts.append(now)
-            try:
-                user=self.store.get(normalize(username))
-            except ValueError:
-                user=None
-            salt=user["salt"] if user else b"\0"*16
-            expected=user["digest"] if user else b"\0"*32
-            valid=hmac.compare_digest(derive(password,salt),expected)
-            if not user or not user["active"] or not valid:
+            user=self.store.verify_credentials(username,password)
+            if user is None:
                 return None
             now=int(time.time())
             token=jwt.encode({"sub":user["username"],"ver":user["revision"],"iss":ISSUER,
@@ -137,7 +152,7 @@ def main():
     sub=parser.add_subparsers(dest="command",required=True)
     add=sub.add_parser("add");add.add_argument("username");add.add_argument("role",choices=ROLES)
     sub.add_parser("list")
-    for action in ("disable","enable"):
+    for action in ("disable","enable","reset-password","verify-password"):
         cmd=sub.add_parser(action);cmd.add_argument("username")
     args=parser.parse_args()
     path=os.environ.get("APP_USER_DB")
@@ -145,18 +160,34 @@ def main():
         parser.error("Set APP_USER_DB to a private local SQLite file")
     store=UserStore(path)
     store.initialize()
-    if args.command=="add":
-        password=getpass.getpass("Password (12+ characters): ")
-        if password!=getpass.getpass("Confirm password: "):
-            parser.error("Passwords do not match")
-        store.add(args.username,password,args.role)
-        print("User created:",normalize(args.username),args.role)
-    elif args.command=="list":
-        for user in store.users():
-            print(user["username"],user["role"],"active" if user["active"] else "disabled")
-    else:
-        store.set_active(args.username,args.command=="enable")
-        print("Account updated:",normalize(args.username))
+    try:
+        if args.command in ("add","reset-password"):
+            prompt="New password (12–128 characters): " if args.command=="reset-password" else "Password (12–128 characters): "
+            password=getpass.getpass(prompt)
+            if password!=getpass.getpass("Confirm password: "):
+                parser.error("Passwords do not match")
+            if args.command=="add":
+                store.add(args.username,password,args.role)
+                print("User created:",normalize(args.username),args.role)
+            else:
+                store.reset_password(args.username,password)
+                print("Password reset:",normalize(args.username),"(old tokens invalidated)")
+        elif args.command=="verify-password":
+            password=getpass.getpass("Password: ")
+            user=store.verify_credentials(args.username,password) if 1<=len(password)<=128 else None
+            if user is None:
+                parser.exit(1,"Password verification FAILED (invalid credentials or disabled account)\n")
+            print("Password verification PASSED:",user["username"],user["role"])
+        elif args.command=="list":
+            for user in store.users():
+                print(user["username"],user["role"],"active" if user["active"] else "disabled")
+        else:
+            store.set_active(args.username,args.command=="enable")
+            print("Account updated:",normalize(args.username))
+    except sqlite3.IntegrityError:
+        parser.error("Account already exists or database constraint failed")
+    except ValueError as exc:
+        parser.error(str(exc))
 
 if __name__=="__main__":
     main()

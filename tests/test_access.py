@@ -56,3 +56,27 @@ class AccessTests(unittest.TestCase):
         access._attempts=[time.monotonic()]*12
         with self.assertRaises(BlockingIOError):
             access.login('user','password')
+
+    def test_password_reset_preserves_role_and_revokes_old_token(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store=UserStore(Path(directory)/"auth.db")
+            store.initialize()
+            original="old-test-password"
+            changed="new-test-password"
+            store.add("labuser",original,"user")
+            access=Access(store,"test-only-key-material-32-bytes-long")
+            issued=access.login("labuser",original)
+            old=issued["access_token"]
+            before=store.get("labuser")
+            store.reset_password("labuser",changed)
+            after=store.get("labuser")
+            self.assertNotEqual(before["salt"],after["salt"])
+            self.assertEqual(after["role"],"user")
+            self.assertEqual(after["revision"],before["revision"]+1)
+            self.assertIsNone(access.authenticate(old))
+            self.assertIsNone(access.login("labuser",original))
+            self.assertIsNone(store.verify_credentials("labuser",original))
+            self.assertEqual(store.verify_credentials("labuser",changed)["role"],"user")
+            self.assertIsNotNone(access.login("labuser",changed))
+            store.set_active("labuser",False)
+            self.assertIsNone(store.verify_credentials("labuser",changed))
