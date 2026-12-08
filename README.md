@@ -162,3 +162,33 @@ keep parser dependencies updated, and do not upload secrets. Scanned PDFs
 need separate OCR. Persistent vectors, shared multi-replica knowledge
 storage, cross-pod refresh and production access control are future work;
 the SQLite catalog persists but the FAISS index is rebuilt at startup.
+
+## Persistent semantic embedding cache
+
+For the local API-mode RAG lab, set a private cache path before launching
+the chatbot. The first startup computes document embeddings; subsequent
+startups reuse the exact normalized float32 matrix when the ordered corpus,
+embedding endpoint, model name and revision are unchanged. FAISS IndexFlatIP
+is reconstructed from these vectors rather than loading a serialized native
+index. Query embedding and LLM generation still call the configured API.
+
+```powershell
+$env:KB_CATALOG_PATH = "$PWD\knowledge-private\knowledge.db"
+$env:KB_EMBED_CACHE_PATH = "$PWD\knowledge-private\embeddings.db"
+$env:KB_EMBED_REVISION = "nomic-embed-text-local-v1"
+```
+
+Keep the revision value stable between restarts. If you update or replace the
+embedding model under the same Ollama tag, change KB_EMBED_REVISION before
+restarting. Corpus changes (including disable) automatically invalidate the
+cache. A checksum/shape/norm mismatch triggers a rebuild; an unwritable or
+unusable cache falls back to in-memory vectors. The cache database contains
+potentially sensitive embeddings and must stay in knowledge-private, excluded
+from Git and Docker. Use a trusted local filesystem; the checksum detects
+accidental corruption, not malicious changes by a local writer.
+
+To verify cold and warm starts, instantiate KnowledgeBase twice and print
+embedding_cache_status (miss, hit, disabled or write_failed), matrix shape
+and FAISS index size. Tests cover cache reuse, content/revision invalidation,
+checksum failure and invalid upstream responses. This is optional local
+persistence, not a shared multi-pod vector database or persistent HNSW index.
