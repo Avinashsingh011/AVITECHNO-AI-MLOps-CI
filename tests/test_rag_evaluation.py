@@ -47,3 +47,40 @@ class RAGEvaluationTests(unittest.TestCase):
         self.assertEqual(result["answer_type"], "retrieved_excerpts")
         self.assertNotIn("Synthetic canary", result["answer"])
         self.assertTrue(result["human_approval_required"])
+
+    def test_live_timeout_does_not_abort_and_is_not_a_pass(self):
+        import httpx
+        cases = [
+            {"id":"timeout","question":"WAN","relevant":["RB-002"]},
+            {"id":"retrieval-timeout","question":"interrupt","relevant":["RB-002"]},
+            {"id":"success","question":"WAN","relevant":["RB-002"]},
+        ]
+        env = {"AI_PROVIDER":"api","VECTOR_BACKEND":"numpy","LLM_BASE_URL":"https://example.invalid",
+               "LLM_API_KEY":"mock","EMBEDDING_MODEL":"embed","CHAT_MODEL":"chat",
+               "LLM_MAX_TOKENS":"160","KB_CATALOG_PATH":"","KB_EMBED_CACHE_PATH":""}
+        calls = []
+        def post(kb, path, payload):
+            if path == "/embeddings":
+                if payload["input"] == ["interrupt"]:
+                    raise httpx.ReadTimeout("synthetic retrieval timeout")
+                return {"data":[{"index":i,"embedding":[1.,0.] if "WAN" in t else [0.,1.]} for i,t in enumerate(payload["input"])]}
+            self.assertEqual(payload["max_tokens"], 160)
+            calls.append(path)
+            if len(calls)==1:
+                raise httpx.ReadTimeout("synthetic generation timeout")
+            return {"choices":[{"message":{"content":"Check interface errors [RB-002]."}}]}
+        with patch.dict(os.environ,env), patch.object(KnowledgeBase,"post",post):
+            report = evaluate(KnowledgeBase(), cases, answers=True)
+        self.assertEqual(report["summary"]["failed_cases"], 2)
+        self.assertEqual(report["summary"]["timeout_cases"], 2)
+        self.assertEqual(report["summary"]["retrieval_evaluated"], 2)
+        self.assertEqual(report["rows"][0]["error_stage"], "generation")
+        self.assertEqual(report["rows"][0]["hit"], 1)
+        self.assertEqual(report["rows"][1]["error_stage"], "retrieval")
+        self.assertNotIn("hit", report["rows"][1])
+        self.assertEqual(report["rows"][2]["status"], "ok")
+        self.assertEqual(report["summary"]["generated_answers"], 1)
+        self.assertAlmostEqual(report["summary"]["citation_validity_rate"], 1/3)
+        with tempfile.TemporaryDirectory() as directory:
+            write_report(report, Path(directory))
+            self.assertIn("generation: ReadTimeout", (Path(directory)/"index.html").read_text(encoding="utf-8"))

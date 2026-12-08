@@ -233,3 +233,28 @@ prompt-injection/fabricated-citation case. Citation validity and fallback
 are structural checks, not proof of factual accuracy or prompt-injection
 resistance. The small benchmark is not an independent production test set;
 human review of generated answers remains necessary.
+
+### Troubleshoot live LLM timeout
+
+If Ollama generation times out, the evaluation now records each upstream
+HTTP failure with its stage and exception type, continues the remaining
+cases, writes both reports and exits nonzero. A generation failure keeps its
+measured retrieval result; retrieval failures are excluded from ranking
+averages and counted separately, never treated as abstentions.
+Citation and approval rates count failed answer cases as failures.
+An initialization failure still stops the evaluator before any cases run.
+
+For a small CPU-hosted generation smoke test use a bounded completion:
+
+```powershell
+$env:LLM_MAX_TOKENS = "160"
+$env:LLM_TIMEOUT_SECONDS = "120"
+& $Python -m scripts.rag_evaluate --answers --limit 3 --output artifacts/rag-genai-smoke
+```
+
+The token cap is optional; it may truncate answers, so document the value
+when comparing experiments. Run the full dataset without `--limit` for
+benchmark results. `--limit` cannot be used with the regression gate.
+Remove LLM_MAX_TOKENS from your environment to restore the default API
+generation behavior. A timeout does not prove a retrieval or model-quality
+failure, but it must be counted as an operational failure.
