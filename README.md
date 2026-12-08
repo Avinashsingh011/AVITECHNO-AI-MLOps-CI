@@ -120,3 +120,45 @@ For local testing, run the normal unittest suite and browse
 `http://127.0.0.1:8000/chatbot` after starting the application. For Docker
 Desktop Kubernetes, keep the existing Ollama configuration and update the
 serving image to a validated image published by the CI workflow.
+
+
+## Local knowledge management lab (document ingestion)
+
+The separate local authoring service accepts approved TXT, Markdown, DOCX
+and text-based PDF documents (maximum 4 MiB per file, 80,000 extracted
+characters, 300 catalog chunks). Documents are split into overlapping
+chunks and stored in a SQLite catalog. The chatbot loads active chunks
+at startup when KB_CATALOG_PATH points to that catalog. Uploaded document
+citations start with DOC-. Disable a document then restart the chatbot to
+remove it from retrieval. Disable retains the extracted text in SQLite.
+
+Windows:
+```powershell
+$Python = "$PWD\.venv\Scripts\python.exe"
+& $Python -m pip install -r requirements.txt
+$env:KB_CATALOG_PATH = "$PWD\knowledge-private\knowledge.db"
+$env:KB_ADMIN_KEY = & $Python -c "import secrets; print(secrets.token_urlsafe(32))"
+# Copy this value privately into the local portal's Administrator key field.
+$env:KB_ADMIN_KEY
+& $Python -m uvicorn app.knowledge_admin:app --host 127.0.0.1 --port 8010
+```
+
+Open http://127.0.0.1:8010 and upload docs/KNOWLEDGE_DEMO.txt after
+explicitly approving it. In a second PowerShell window set the same
+KB_CATALOG_PATH, configure the existing AI_PROVIDER and VECTOR_BACKEND
+environment variables and run app.main:app on localhost port 8005.
+Ask: "What should I do for Orion lab printer calibration code ORN-482?"
+Restart the chatbot after catalog changes; the admin portal does not
+mutate the live chatbot index. The normal deployment without a catalog
+continues serving the bundled 40 runbooks.
+
+Do not commit the SQLite catalog or any real company files, and use only
+approved non-sensitive sample content. The knowledge-private folder is
+ignored by Git and Docker; serving CI runs only the bundled demo catalog.
+The portal requires a separate administrator key and is designed for
+loopback-only access, not a production service. It is not malware scanning,
+SSO or RBAC; file parser limits are not a sandbox. Use trusted documents,
+keep parser dependencies updated, and do not upload secrets. Scanned PDFs
+need separate OCR. Persistent vectors, shared multi-replica knowledge
+storage, cross-pod refresh and production access control are future work;
+the SQLite catalog persists but the FAISS index is rebuilt at startup.

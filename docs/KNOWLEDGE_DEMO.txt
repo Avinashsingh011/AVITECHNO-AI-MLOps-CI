@@ -1,0 +1,9 @@
+AVITECHNO demo runbook: Orion lab printer calibration
+
+This is a fictional training scenario, not an actual company policy.
+
+If the Orion lab printer displays calibration code ORN-482, first verify
+that the printer is online and the test tray contains A4 paper. Record the
+code and print a test page when authorized. If the code persists, contact
+the lab support owner. Do not reset the printer or change settings without
+approval.
