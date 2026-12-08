@@ -1,0 +1,30 @@
+services:
+  aiops:
+    image: avitechno-aiops:${MODEL_VERSION}
+    build:
+      context: .
+      dockerfile: Dockerfile.serving
+      args:
+        MODEL_VERSION: ${MODEL_VERSION}
+      additional_contexts:
+        champion: ./artifacts/${MODEL_VERSION}
+
+    ports:
+      - "127.0.0.1:8001:8000"
+
+    environment:
+      AI_PROVIDER: local
+      VECTOR_BACKEND: numpy
+
+    restart: unless-stopped
+
+    read_only: true
+
+    tmpfs:
+      - /tmp
+
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true

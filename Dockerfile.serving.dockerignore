@@ -1,0 +1,13 @@
+**
+!Dockerfile.serving
+!requirements-serving.txt
+!app/
+!app/**
+!ml/
+!ml/train.py
+!ml/__init__.py
+!data/
+!data/runbooks.json
+**/__pycache__/
+**/*.pyc
+**/.env

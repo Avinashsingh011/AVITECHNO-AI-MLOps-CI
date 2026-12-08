@@ -1,0 +1,48 @@
+name: AVITECHNO AI MLOps CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      MLFLOW_TRACKING_URI: sqlite:///ci-mlflow.db
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip check
+
+      - name: Validate Python code
+        run: python -m compileall -q app ml tests
+
+      - name: Train ML model
+        run: python -m ml.train
+
+      - name: Run integration tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Build Docker image
+        run: docker build -t avitechno-aiops:ci .
+

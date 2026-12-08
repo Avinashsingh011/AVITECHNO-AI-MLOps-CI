@@ -1,0 +1,98 @@
+# AVITECHNO Enterprise AIOps & MLOps Platform v1.0
+
+A Senior AI Engineer portfolio lab by Avinash Kumar. Predict infrastructure incident risk and retrieve approved troubleshooting knowledge from sample runbooks. Local-first, CPU-only, free offline inference after dependencies are installed.
+
+## Quick start — Windows
+Extract this ZIP to a new folder, e.g. D:\Projects\AVITECHNO-AIOps-ML. Install Python 3.12. Open PowerShell in the extracted project directory:
+```powershell
+py -3.12 -m venv .venv
+$Python = ".\.venv\Scripts\python.exe"
+& $Python -m pip install -r requirements.txt
+& $Python -m ml.train
+& $Python -m unittest discover -s tests -v
+& $Python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+Open http://127.0.0.1:8000 and http://127.0.0.1:8000/docs. Use Ctrl+C to stop. Alternatively run Start.cmd (subject to your organization's PowerShell script-signing policy). The explicit commands above do not require changing execution policy.
+
+Linux/macOS: `python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt`, then use `.venv/bin/python` for the same train/test/uvicorn commands.
+Docker: `docker compose up --build` (requires Docker). No live cloud credentials are needed for the local demo.
+
+## Architecture
+```mermaid
+flowchart TD
+    T[Telemetry generator] --> S[(SQLite)]
+    S --> M[Train and validate three models]
+    M --> V[Versioned model]
+    V --> P[FastAPI predict]
+    R[Approved runbooks] --> I[Vector index]
+    I --> A[Retrieval and optional LLM]
+    P --> D[Web dashboard]
+    A --> D
+    P --> O[Metrics and drift]
+```
+
+## Data and model
+6,000 seeded synthetic records: 60% train, 20% validation, 20% test. SQL persists and extracts six features with an incident label. Compare logistic regression, random forest and histogram gradient boosting. Select validation PR AUC, tune F1 threshold on validation and evaluate held-out test. ROC AUC quality gate 0.60 is a demo gate, not an enterprise acceptance criterion. Model version, checksum, dataset hash, feature list, threshold and metrics written to artifacts/<version>/; current.txt is updated atomically. Restart API after training to load the new version. Preserve the previous version to roll back by restoring its version pointer and restarting, only for trusted artifacts.
+
+Synthetic labels represent a simulated relationship, not proven forecasting. Real project requires defined future prediction horizon, temporal/group splitting, validated incident labels, calibration, security approval and real-world evaluation.
+
+## API
+GET /healthz, /readyz; GET /model; POST /predict; POST /ask; GET /drift; GET /metrics.
+Example:
+```powershell
+$body = @{cpu_pct=85;memory_pct=82;disk_pct=73;latency_ms=140;error_rate_pct=4;packet_loss_pct=2} | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/predict -ContentType application/json -Body $body
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/ask -ContentType application/json -Body (@{question="How to investigate WAN packet loss?"}|ConvertTo-Json)
+```
+Set APP_API_KEY to a random secret if testing protected endpoints, send X-API-Key header or enter key in dashboard. APP_ENV=production requires a nonempty key. Local mode is intended for loopback only. Never expose directly to the public internet.
+
+## Optional semantic RAG
+Default: TF-IDF vectors, NumPy similarity, verbatim approved runbooks with IDs (no generative AI, no API costs).
+API mode: OpenAI-compatible service supporting /embeddings and /chat/completions with Bearer auth. Check provider terms and model compatibility. Configure via PowerShell environment variables (do not commit secrets):
+```powershell
+$env:AI_PROVIDER="api"
+$env:LLM_BASE_URL="https://YOUR_APPROVED_PROVIDER/v1"
+$env:LLM_API_KEY="YOUR_SECRET"
+$env:EMBEDDING_MODEL="YOUR_EMBEDDING_MODEL"
+$env:CHAT_MODEL="YOUR_CHAT_MODEL"
+& $Python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+Only use synthetic/public data with external providers unless your organization authorizes otherwise. API mode sends knowledge snippets and user questions to configured provider. It may incur costs. This path is mocked in tests, not validated against a real provider.
+Optional FAISS: install requirements-vector.txt and set VECTOR_BACKEND=faiss before starting. This adds an exact similarity vector index; not a production multi-tenant vector DB. FAISS package availability depends on OS/Python.
+Reset local mode with `$env:AI_PROVIDER="local"` and `$env:VECTOR_BACKEND="numpy"` before launch.
+
+## JD mapping
+| JD skill | Implementation / status |
+|---|---|
+| Python and SQL | Executed synthetic data pipeline, SQLite queries |
+| ML frameworks | Executed scikit-learn models and evaluation |
+| Production inference | Tested local FastAPI prediction with validation and model version |
+| ML pipelines and MLOps | Training/evaluation, quality gate, model manifest, CI template |
+| LLMs, prompting, RAG | Tested offline retrieval; API generation/embeddings mocked |
+| Vector database | NumPy exact retrieval; optional FAISS index, external vector database extension |
+| Cloud ML | Azure ML custom deployment template, AWS/GCP roadmap; not deployed |
+| Docker/Kubernetes | Dockerfile, Compose, manifests, probes, HPA; not runtime tested |
+| MLflow | Optional local tracking adapter; not runtime tested |
+| Monitoring | Tested counters and sample shift heuristic; not production-scale monitoring |
+| Security/governance | API key, input validation, artifact integrity, source grounding, human approval requirement; further controls needed |
+| Performance/cost | Simpler CPU model selected by metrics; optimization exercises in guide |
+
+## Project files
+- app/main.py, dashboard.html, rag.py — API, dashboard and knowledge retrieval
+- ml/train.py — data, train, validate, evaluate and version
+- data/runbooks.json — eight sample IT runbooks
+- tests/test_system.py — local and mocked API integration tests
+- docs/DEPLOYMENT.md — Docker, Kubernetes, Azure ML, MLflow, architecture governance
+- docs/INTERVIEW.md — interview answers, 14-day practice plan
+- docs/TEST_RESULTS.md — executed local test results
+- deploy/ — deployment manifests
+- .github/workflows/ci.yml — automated CI workflow, no automatic deployment
+
+## Limitations and production hardening
+This is a portfolio lab, not a certified production system. No live infrastructure, cloud resources or real credentials are included. Protect data, use SSO/RBAC, trustworthy artifact provenance, TLS, audit logs, rate limits and centralized observability. Current drift detection is process-local; insufficient samples yields no signal. The LLM cannot execute actions. Neither prompts nor API keys alone are complete security controls. Use per-document authorization, groundedness evaluations and human approval. Test all optional integrations before production.
+
+## SQL and performance practice
+Run queries in data/analysis.sql against the SQLite DB generated during training. With API running, execute `python scripts/benchmark.py --requests 100 --workers 4` to obtain measured local RPS, failures and p50/p95 successful request latency. Do not treat local performance as cloud SLA.
+
+## AVITECHNO branding
+The dashboard includes the original orange tiger company logo and saved AVITECHNO favicon. Assets are served locally from app/static, including the favicon for Swagger and ReDoc. The original v1.0 ML pipeline and APIs are unchanged. For an existing installation, stop Uvicorn and copy the app folder from this archive into the same project path, preserving .venv, artifacts, data and MLflow logs. Restart the server and refresh the browser.

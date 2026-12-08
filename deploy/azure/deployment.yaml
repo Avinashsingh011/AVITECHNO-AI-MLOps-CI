@@ -1,0 +1,15 @@
+$schema: https://azuremlschemas.azureedge.net/latest/managedOnlineDeployment.schema.json
+name: blue
+endpoint_name: avitechno-aiops-demo
+environment:
+  # Replace with your own ACR image URI/digest before deploying.
+  image: YOUR_ACR.azurecr.io/avitechno-aiops:1.0
+  inference_config:
+    liveness_route: {port: 8000, path: /healthz}
+    readiness_route: {port: 8000, path: /readyz}
+    scoring_route: {port: 8000, path: /predict}
+instance_type: Standard_DS3_v2
+instance_count: 1
+environment_variables:
+  AI_PROVIDER: local
+  VECTOR_BACKEND: numpy

@@ -1,0 +1,118 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: avitechno-load-test-
+  namespace: avitechno-aiops
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 240
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: load-generator
+          image: avitechno-aiops:20261208T090352-3c540e
+          imagePullPolicy: Never
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi
+          command: ["python", "-u", "-c"]
+          args:
+            - |
+              import json
+              import time
+              import math
+              import urllib.request
+              from concurrent.futures import ThreadPoolExecutor
+
+              URL = "http://avitechno-aiops-service:8000/predict"
+              WORKERS = 8
+              DURATION = 150
+
+              payload = json.dumps({
+                  "cpu_pct": 95,
+                  "memory_pct": 92,
+                  "disk_pct": 88,
+                  "latency_ms": 250,
+                  "error_rate_pct": 8,
+                  "packet_loss_pct": 5
+              }).encode()
+
+              start = time.monotonic()
+              deadline = start + DURATION
+
+              def worker():
+                  latencies = []
+                  errors = 0
+                  opener = urllib.request.build_opener(
+                      urllib.request.ProxyHandler({})
+                  )
+
+                  while time.monotonic() < deadline:
+                      t = time.perf_counter()
+                      try:
+                          request = urllib.request.Request(
+                              URL, data=payload,
+                              headers={"Content-Type": "application/json"},
+                              method="POST"
+                          )
+                          with opener.open(request, timeout=5) as response:
+                              data = json.loads(response.read())
+                              if "incident_probability" not in data:
+                                  raise ValueError("Invalid prediction")
+
+                          latencies.append(
+                              (time.perf_counter() - t) * 1000
+                          )
+                      except Exception:
+                          errors += 1
+
+                      time.sleep(0.02)
+
+                  return latencies, errors
+
+              print("AVITECHNO ML load test started")
+              print(f"Workers: {WORKERS}, Duration: {DURATION}s")
+
+              with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+                  results = list(pool.map(
+                      lambda _: worker(), range(WORKERS)
+                  ))
+
+              latency = sorted(
+                  x for samples, _ in results for x in samples
+              )
+              errors = sum(e for _, e in results)
+              elapsed = time.monotonic() - start
+              total = len(latency) + errors
+
+              report = {
+                  "successful_requests": len(latency),
+                  "failed_requests": errors,
+                  "duration_seconds": round(elapsed, 2),
+                  "successful_requests_per_second": round(len(latency) / elapsed, 2),
+                  "success_rate_pct": round(100 * len(latency) / max(total, 1), 2),
+                  "avg_latency_ms": round(sum(latency) / len(latency), 2) if latency else None,
+                  "p95_latency_ms": round(latency[math.ceil(len(latency) * 0.95) - 1], 2) if latency else None
+              }
+
+              print(json.dumps(report, indent=2))
+
+              if not latency or errors:
+                  raise SystemExit(1)
