@@ -31,7 +31,7 @@ class KnowledgeBase:
             self.index.add(mat)
         elif self.backend!='numpy': raise RuntimeError('VECTOR_BACKEND must be numpy or faiss')
     def post(self,path,payload):
-        with httpx.Client(timeout=20) as client:
+        with httpx.Client(timeout=float(os.getenv('LLM_TIMEOUT_SECONDS','20'))) as client:
             r=client.post(self.base+path,json=payload,headers={'Authorization':'Bearer '+self.key})
             r.raise_for_status(); return r.json()
     def embed(self,texts):

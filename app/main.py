@@ -84,8 +84,15 @@ def predict(x:Telemetry):
 def ask(q:Question):
     start=time.perf_counter()
     try: result=KB.ask(q.question)
-    except Exception:
-        record('ask',start,True); raise HTTPException(502,'Knowledge service unavailable')
+    except Exception as exc:
+        import logging
+        logging.getLogger(__name__).error(
+            "RAG failure: %s, upstream_status=%s",
+            type(exc).__name__,
+            getattr(getattr(exc, "response", None), "status_code", None)
+        )
+        record('ask',start,True)
+        raise HTTPException(502,'Knowledge service unavailable')
     record('ask',start); return result
 @app.get('/drift',dependencies=[Depends(auth)])
 def drift():
