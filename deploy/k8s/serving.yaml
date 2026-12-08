@@ -32,16 +32,26 @@ spec:
           type: RuntimeDefault
       containers:
         - name: aiops
-          image: avitechno-aiops:ghcr-dbc925e
+          image: avitechno-aiops:genai-ece2c75
           imagePullPolicy: Never
           ports:
             - containerPort: 8000
               name: http
           env:
             - name: AI_PROVIDER
-              value: local
+              value: api
             - name: VECTOR_BACKEND
-              value: numpy
+              value: faiss
+            - name: LLM_BASE_URL
+              value: http://host.docker.internal:11434/v1
+            - name: LLM_API_KEY
+              value: ollama
+            - name: EMBEDDING_MODEL
+              value: nomic-embed-text
+            - name: CHAT_MODEL
+              value: qwen2.5:1.5b
+            - name: LLM_TIMEOUT_SECONDS
+              value: "180"
             - name: OMP_NUM_THREADS
               value: "1"
             - name: OPENBLAS_NUM_THREADS
@@ -64,7 +74,7 @@ spec:
               path: /readyz
               port: 8000
             periodSeconds: 5
-            failureThreshold: 24
+            failureThreshold: 60
           readinessProbe:
             httpGet:
               path: /readyz
