@@ -192,3 +192,44 @@ embedding_cache_status (miss, hit, disabled or write_failed), matrix shape
 and FAISS index size. Tests cover cache reuse, content/revision invalidation,
 checksum failure and invalid upstream responses. This is optional local
 persistence, not a shared multi-pod vector database or persistent HNSW index.
+
+## RAG quality evaluation lab
+
+The 23 public, hand-labelled cases in `data/rag_eval.json` include 20
+answerable IT queries and three unrelated queries. Run the deterministic
+TF-IDF baseline without a private catalog, then compare semantic retrieval
+with the existing Ollama + FAISS configuration.
+
+```powershell
+$env:AI_PROVIDER = "local"
+$env:VECTOR_BACKEND = "numpy"
+Remove-Item Env:\KB_CATALOG_PATH -ErrorAction SilentlyContinue
+Remove-Item Env:\KB_EMBED_CACHE_PATH -ErrorAction SilentlyContinue
+& $Python -m scripts.rag_evaluate --answers --gate
+Start-Process ".\artifacts\rag-evaluation\index.html"
+```
+
+For semantic retrieval, restore the API/FAISS variables from the preceding
+section and run `python -m scripts.rag_evaluate --output artifacts/rag-semantic`.
+Add `--answers` to measure end-to-end latency, citation validity and answer
+type, rather than retrieval alone. This can be slow with a CPU-hosted LLM.
+Reports contain expected/retrieved identifiers and metrics, not questions,
+document text or generated answers; keep private-corpus reports local.
+The retrieval benchmark labels cover the public runbooks only, so a private
+catalog may change the rankings and abstention results.
+
+Hit rate measures at least one relevant result; recall@K measures fraction
+of labelled relevant documents retrieved; precision@K divides relevant hits
+by K even if fewer than K results are returned; MRR averages the inverse
+first relevant rank (zero for misses). Positive cases have these metrics;
+negative cases measure abstention instead. Latency excludes startup and
+uses the nearest-rank p95. The optional gate requires hit rate >= 0.85,
+MRR >= 0.70, and abstention >= 0.66. With answers it also requires valid
+citation structure and human approval flags for all cases.
+
+GitHub Actions runs the offline baseline before publishing the image and
+uploads the JSON and HTML report separately. Unit tests include a mocked
+prompt-injection/fabricated-citation case. Citation validity and fallback
+are structural checks, not proof of factual accuracy or prompt-injection
+resistance. The small benchmark is not an independent production test set;
+human review of generated answers remains necessary.

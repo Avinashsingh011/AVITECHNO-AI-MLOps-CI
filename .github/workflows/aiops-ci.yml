@@ -39,6 +39,20 @@ jobs:
       - name: Run automated tests
         run: python -m unittest discover -s tests -v
 
+      - name: RAG quality regression gate
+        env:
+          AI_PROVIDER: local
+          VECTOR_BACKEND: numpy
+        run: python -m scripts.rag_evaluate --answers --gate
+
+      - name: Upload RAG evaluation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rag-evaluation
+          path: artifacts/rag-evaluation/
+          if-no-files-found: ignore
+
       - name: Set model version and image tag
         run: |
           echo "MODEL_VERSION=$(cat artifacts/current.txt)" >> "$GITHUB_ENV"
@@ -99,7 +113,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: model-evaluation
-          path: artifacts/*/report.json
+          path: artifacts/${{ env.MODEL_VERSION }}/report.json
           if-no-files-found: error
 
       - name: Login to GHCR
@@ -115,5 +129,6 @@ jobs:
       - name: Logout from registry
         if: always()
         run: docker logout ghcr.io
+
 
 

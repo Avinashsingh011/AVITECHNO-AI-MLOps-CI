@@ -68,7 +68,7 @@ class KnowledgeBase:
         if not np.isfinite(norm).all() or np.any(norm<=1e-12):
             raise RuntimeError('Invalid embedding vector norm')
         return x/norm
-    def ask(self,question,k=3):
+    def retrieve(self,question,k=3):
         q=self.embed([question])[0] if self.provider=='api' else self.vectorizer.transform([question]).toarray()[0]
         if q.shape!=(self.matrix.shape[1],):
             raise RuntimeError('Embedding dimension changed; update KB_EMBED_REVISION and restart')
@@ -80,6 +80,9 @@ class KnowledgeBase:
         else: ranked=np.argsort(-scores)[:k]
         top=[i for i in ranked if i>=0 and scores[i]>=min_score]
         sources=[{**self.docs[i],'score':round(float(scores[i]),4)} for i in top]
+        return sources
+    def ask(self,question,k=3):
+        sources=self.retrieve(question,k)
         if not sources: return {'answer':'No sufficiently relevant approved runbook found. Escalate to a human operator.','sources':[],'mode':self.provider,'human_approval_required':True}
         if self.provider=='local':
             answer=' '.join(f"[{d['id']}] {d['text']}" for d in sources)
