@@ -2,6 +2,7 @@ import os
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 from app.rag import KnowledgeBase
@@ -39,7 +40,8 @@ class EmbeddingCacheTests(unittest.TestCase):
                 self.assertEqual(updated.embedding_cache_status,'miss')
                 self.assertEqual(sum(calls),41)
                 calls.clear()
-                with sqlite3.connect(cache) as c:
+                # Close the file handle as well as committing the test mutation.
+                with closing(sqlite3.connect(cache)) as c, c:
                     c.execute("UPDATE vectors SET sha='invalid'")
                 self.assertEqual(KnowledgeBase().embedding_cache_status,'miss')
                 self.assertEqual(sum(calls),41)
