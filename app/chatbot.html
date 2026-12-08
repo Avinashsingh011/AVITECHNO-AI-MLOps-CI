@@ -11,10 +11,11 @@
 <div class="panel"><div id="thread" role="log" aria-live="polite" aria-label="Conversation"></div>
 <form id="form"><label for="question">Describe your issue (include error, device or application, not secrets)</label><textarea id="question" minlength="3" maxlength="1000" rows="3" required placeholder="My Outlook cannot send email..."></textarea><label for="context">Conversation context</label><select id="context"><option value="auto">Auto-detect follow-up</option><option value="follow_up">Follow up on previous question</option><option value="new">Start a new topic</option></select><footer><button id="send" type="submit">Send question</button><button id="clear" type="button">Clear chat</button><small id="status" role="status"></small></footer></form>
 <p><small>Up to four successful exchanges stay in this browser tab and may be sent to the server and configured model for follow-ups. New topic discards previous context after a successful answer. Clear chat or reload removes local memory. Never enter passwords, tokens, MFA codes or private company data. Advice uses sample runbooks; verify with IT.</small></p></div></main>
-<script>
+<script src="/static/access.js"></script><script>
 const $=id=>document.getElementById(id);
 // Client-carried, bounded memory; no storage or cross-tab synchronization.
 let chatHistory=[];
+const access=setupAccess($('key'),()=>clearChat());
 function message(role,content){const el=document.createElement('div');el.className='message '+role;el.textContent=(role==='user'?'You: ':'AVITECHNO: ')+content;$('thread').append(el);el.scrollIntoView({block:'nearest'});return el}
 const welcome=()=>message('assistant','Hello! I can help with Outlook, Teams, Wi-Fi, VPN, printers, Windows, cloud and technical IT issues. What is happening?');
 welcome();
@@ -30,7 +31,7 @@ $('form').onsubmit=async e=>{
  message('user',q);$('question').value='';$('send').disabled=true;$('clear').disabled=true;$('key').disabled=true;$('context').disabled=true;$('status').textContent='Searching runbooks and preparing a response...';
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),420000);
  try{
-  const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json','X-API-Key':$('key').value},body:JSON.stringify({question:q,context_mode,history:context_mode==='new'?[]:chatHistory}),signal:controller.signal});
+  const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json',...access.headers()},body:JSON.stringify({question:q,context_mode,history:context_mode==='new'?[]:chatHistory}),signal:controller.signal});
   if(!r.ok)throw new Error(r.status===401?'Invalid API key':'Request failed ('+r.status+')');
   const j=await r.json();
   if(!j.context_used) chatHistory=[];
@@ -39,6 +40,6 @@ $('form').onsubmit=async e=>{
   const el=message('assistant',j.answer+'\n\nMode: '+j.mode+' | '+(j.context_used?'Follow-up context':'New topic')+' | '+(j.answer_type||'no matching runbook')+'\nCheck with IT before administrative changes.');
   for(const s of j.sources||[]){const d=document.createElement('details'),h=document.createElement('summary'),p=document.createElement('p');h.textContent=s.id+' - '+s.title+' (similarity '+s.score+')';p.textContent=s.text;d.append(h,p);el.append(d)}
  }catch(err){message('assistant','Unable to complete the request. '+(err.name==='AbortError'?'Request timed out.':err.message)+'. Please retry or contact IT.')}
- finally{clearTimeout(timer);$('send').disabled=false;$('clear').disabled=false;$('key').disabled=false;$('context').disabled=false;$('status').textContent='';$('question').focus();$('thread').scrollTop=$('thread').scrollHeight}
+ finally{clearTimeout(timer);$('send').disabled=false;$('clear').disabled=false;$('key').disabled=$('key').placeholder==='API key disabled in RBAC mode';$('context').disabled=false;$('status').textContent='';$('question').focus();$('thread').scrollTop=$('thread').scrollHeight}
 };
 </script></body></html>

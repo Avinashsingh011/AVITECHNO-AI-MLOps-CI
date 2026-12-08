@@ -10,19 +10,38 @@ from fastapi.openapi.docs import get_swagger_ui_html, get_redoc_html
 from pydantic import BaseModel, Field
 from app.rag import KnowledgeBase
 from app.conversation import ChatRequest, chat as contextual_chat
+from app.access import Access, LoginRequest
 from ml.train import ART, FEATURES
 
 ROOT=Path(__file__).resolve().parents[1]
 MODEL=None; REPORT=None; KB=None
 lock=threading.Lock(); counts={'predict':0,'ask':0,'errors':0}; latencies={'predict':0.,'ask':0.}; recent=[]
 API_KEY=os.getenv('APP_API_KEY','')
+RBAC=None
 
-def auth(x_api_key:str=Header(default='')):
-    if API_KEY and not hmac.compare_digest(x_api_key,API_KEY): raise HTTPException(401,'Invalid API key')
+def require_roles(*roles):
+    def dependency(x_api_key:str=Header(default=''), authorization:str=Header(default='')):
+        if RBAC is None:
+            if API_KEY and not hmac.compare_digest(x_api_key,API_KEY): raise HTTPException(401,'Invalid API key')
+            return None
+        scheme, _, token=authorization.partition(' ')
+        principal=RBAC.authenticate(token) if scheme.lower()=='bearer' and token else None
+        if not principal: raise HTTPException(401,'Authentication required',headers={'WWW-Authenticate':'Bearer'})
+        if principal['role'] not in roles: raise HTTPException(403,'Insufficient permission')
+        return principal
+    return dependency
+
+auth=require_roles('admin','helpdesk','user')
+ops=require_roles('admin','helpdesk')
+admin=require_roles('admin')
 
 @asynccontextmanager
 async def lifespan(app):
-    global MODEL,REPORT,KB
+    global MODEL,REPORT,KB,RBAC
+    mode=os.getenv('APP_AUTH_MODE','legacy')
+    if mode not in ('legacy','rbac'): raise RuntimeError('Invalid APP_AUTH_MODE')
+    if mode=='rbac' and os.getenv('APP_ENV')=='production': raise RuntimeError('Local RBAC lab is not a production identity provider')
+    RBAC=Access.from_env() if mode=='rbac' else None
     version=(ART/'current.txt').read_text().strip()
     if not re.fullmatch(r'[0-9]{8}T[0-9]{6}-[a-f0-9]{6}',version): raise RuntimeError('Invalid model version')
     p=ART/version
@@ -69,9 +88,33 @@ def health(): return {'status':'ok'}
 def ready():
     if MODEL is None or KB is None: raise HTTPException(503,'Not ready')
     return {'status':'ready','model_version':REPORT['version']}
-@app.get('/model',dependencies=[Depends(auth)])
+@app.get('/auth/mode')
+def access_mode(): return {'mode':'rbac' if RBAC is not None else 'legacy'}
+
+@app.post('/auth/login')
+def login(credentials:LoginRequest,response:Response):
+    if RBAC is None: raise HTTPException(404,'Login disabled')
+    try:
+        result=RBAC.login(credentials.username,credentials.password)
+    except BlockingIOError:
+        raise HTTPException(429,'Too many login attempts or login busy',headers={'Retry-After':'60'})
+    if result is None: raise HTTPException(401,'Invalid credentials')
+    response.headers['Cache-Control']='no-store'
+    return result
+
+@app.get('/auth/me')
+def me(principal=Depends(auth)):
+    if RBAC is None: raise HTTPException(404,'Login disabled')
+    return principal
+
+@app.get('/auth/users',dependencies=[Depends(admin)])
+def list_users():
+    if RBAC is None: raise HTTPException(404,'Login disabled')
+    return RBAC.store.users()
+
+@app.get('/model',dependencies=[Depends(ops)])
 def model_info(): return REPORT
-@app.post('/predict',dependencies=[Depends(auth)])
+@app.post('/predict',dependencies=[Depends(ops)])
 def predict(x:Telemetry):
     start=time.perf_counter()
     try:
@@ -110,13 +153,13 @@ def chat(q:ChatRequest):
     record('ask',start)
     return result
 
-@app.get('/drift',dependencies=[Depends(auth)])
+@app.get('/drift',dependencies=[Depends(ops)])
 def drift():
     with lock: x=np.array(recent)
     if len(x)<30: return {'status':'insufficient_data','samples':len(x),'minimum':30}
     z=np.abs(x.mean(axis=0)-REPORT['baseline_mean'])/np.maximum(REPORT['baseline_std'],1e-6)
     return {'status':'review' if max(z)>1 else 'ok','samples':len(x),'mean_shift_in_std':dict(zip(FEATURES,z.round(3).tolist())),'note':'Heuristic, not proof of performance degradation'}
-@app.get('/metrics',dependencies=[Depends(auth)])
+@app.get('/metrics',dependencies=[Depends(admin)])
 def metrics():
     with lock:
         lines=['# TYPE avitechno_requests_total counter']+[f'avitechno_requests_total{{route="{r}"}} {counts[r]}' for r in ('predict','ask')]

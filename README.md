@@ -302,3 +302,53 @@ No history in a later request means no memory is reused. The tests use
 offline TF-IDF and a mock LLM and validate bounds, context isolation,
 authorization and fabricated-citation fallback. This does not prove full
 adversarial resistance or provide enterprise SSO.
+
+## Local JWT authentication and role-based access control (lab)
+
+The default legacy mode retains the existing optional APP_API_KEY behavior.
+An opt-in RBAC mode replaces that shared key for protected application
+routes with 15-minute signed JWTs (fixed HS256 algorithm, issuer, audience,
+required claims and expiry checks). Every authenticated request checks the
+current account and revision in the private SQLite database. Passwords
+are salted scrypt hashes. Missing/invalid tokens return 401; authenticated
+users without the necessary role receive 403. The local login throttle
+serializes password hashing and limits attempts per process.
+
+| API | user | helpdesk | admin |
+|---|---|---|---|
+| /ask, /chat, /auth/me | yes | yes | yes |
+| /model, /predict, /drift | no | yes | yes |
+| /metrics, /auth/users | no | no | yes |
+
+Health/readiness, UI shells and API documentation remain public. Account
+creation and disable/enable are local operator CLI actions only. Disabling
+or re-enabling an account changes its revision and invalidates old tokens.
+The read-only user list excludes hashes and salts. The separate knowledge
+administration app on port 8010 retains its own key and is not integrated
+into this RBAC model. All authenticated chatbot users can retrieve all
+active configured knowledge chunks; there is no per-document ACL.
+
+Initialize the private database; the CLI asks for passwords interactively:
+
+```powershell
+$env:APP_USER_DB = "$PWD\knowledge-private\auth.db"
+& $Python -m app.access add labadmin admin
+& $Python -m app.access add labhelpdesk helpdesk
+& $Python -m app.access add labuser user
+& $Python -m app.access list
+$env:APP_JWT_SECRET = & $Python -c "import secrets; print(secrets.token_urlsafe(48))"
+$env:APP_AUTH_MODE = "rbac"
+& $Python -m uvicorn app.main:app --host 127.0.0.1 --port 8013
+```
+
+Use distinct strong passwords and do not print the signing secret or JWTs.
+Dashboard and chatbot display independent sign-in forms in RBAC mode; token
+is stored only in page memory, not cookies or localStorage. Navigate or
+reload to log in again. Sign-out clears the local page token and does not
+revoke a copied JWT; disable/re-enable the account to invalidate all old
+tokens. Keep the DB and signing secret private. For a shared deployment,
+use TLS, an external identity provider, shared rate limiting, managed
+secrets, a shared user store, identity-based document ACLs and audit logs.
+This local lab deliberately refuses APP_ENV=production with RBAC enabled.
+Do not enable it in the existing Kubernetes manifest yet; Prometheus
+requires a separate authenticated machine identity in that mode.
