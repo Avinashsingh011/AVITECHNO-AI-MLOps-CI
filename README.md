@@ -96,3 +96,27 @@ Run queries in data/analysis.sql against the SQLite DB generated during training
 
 ## AVITECHNO branding
 The dashboard includes the original orange tiger company logo and saved AVITECHNO favicon. Assets are served locally from app/static, including the favicon for Swagger and ReDoc. The original v1.0 ML pipeline and APIs are unchanged. For an existing installation, stop Uvicorn and copy the app folder from this archive into the same project path, preserving .venv, artifacts, data and MLflow logs. Restart the server and refresh the browser.
+
+
+## End-user IT Support Chatbot
+
+Open `/chatbot` from the dashboard. The chatbot uses the same authenticated
+`POST /ask` endpoint, Ollama-compatible embeddings and optional FAISS vector
+index. The knowledge catalog contains 40 sample operational runbooks covering
+employee support and infrastructure administration. They are original,
+generic guidance, not verified company-specific procedures or live incident
+data. Review them with your IT and security teams before employee rollout.
+
+Each question is independent; visible chat history stays in the browser tab
+and is not saved by the application. Source cards show the retrieved text and
+similarity (not confidence or accuracy). If generation omits citations or
+cites an unknown runbook, the API returns retrieved excerpts instead.
+Citation validation is not a guarantee of factual grounding. Do not provide
+passwords, MFA codes, recovery keys or sensitive business data. No commands
+are executed and no tickets are created. Production rollout requires
+individual identity, role-based access, abuse controls and knowledge governance.
+
+For local testing, run the normal unittest suite and browse
+`http://127.0.0.1:8000/chatbot` after starting the application. For Docker
+Desktop Kubernetes, keep the existing Ollama configuration and update the
+serving image to a validated image published by the CI workflow.

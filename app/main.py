@@ -60,6 +60,8 @@ def record(route,started,error=False):
         if error: counts['errors']+=1
 @app.get('/',response_class=HTMLResponse)
 def home(): return (ROOT/'app/dashboard.html').read_text(encoding='utf-8')
+@app.get('/chatbot',response_class=HTMLResponse,include_in_schema=False)
+def chatbot(): return (ROOT/'app/chatbot.html').read_text(encoding='utf-8')
 @app.get('/healthz')
 def health(): return {'status':'ok'}
 @app.get('/readyz')
@@ -106,3 +108,4 @@ def metrics():
         lines=['# TYPE avitechno_requests_total counter']+[f'avitechno_requests_total{{route="{r}"}} {counts[r]}' for r in ('predict','ask')]
         lines+=['# TYPE avitechno_errors_total counter',f'avitechno_errors_total {counts["errors"]}','# TYPE avitechno_request_seconds_sum counter']+[f'avitechno_request_seconds_sum{{route="{r}"}} {latencies[r]}' for r in ('predict','ask')]
     return Response('\n'.join(lines)+'\n',media_type='text/plain; version=0.0.4')
+

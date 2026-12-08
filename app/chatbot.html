@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AVITECHNO | IT Support</title><link rel="icon" href="/favicon.ico">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b101a;color:#f3f5fa;font:15px system-ui,sans-serif}main{max-width:950px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid #30394b;padding-bottom:16px}header img{width:180px;max-width:70%;background:white;padding:8px;border-radius:8px}a{color:#ffac75}h1{font-size:clamp(25px,4vw,36px);margin-bottom:5px}p,small,label{color:#aeb9c9;line-height:1.55}.panel{border:1px solid #30394b;background:#151d2c;padding:18px;border-radius:14px;margin:16px 0}button,input,textarea{font:inherit;border-radius:9px;padding:10px}button{background:#ff783c;color:#20120b;border:0;font-weight:700;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.topics{display:flex;gap:8px;flex-wrap:wrap}.topics button,#clear{background:#263144;color:#f3f5fa;border:1px solid #424d61}.message{max-width:85%;margin:12px 0;padding:14px;border-radius:12px;background:#101725;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}.user{margin-left:auto;background:#382319;border:1px solid #9a5532}.assistant{border:1px solid #30394b}details{margin-top:10px;color:#ffac75;white-space:normal}details p{white-space:normal;color:#d6e0ef}input,textarea{width:100%;background:#0c1320;color:white;border:1px solid #424d61;margin:5px 0}textarea{resize:vertical}form{display:grid;gap:9px}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #ffac75;outline-offset:3px}#thread{max-height:55vh;overflow:auto;min-height:150px}footer{display:flex;gap:12px;flex-wrap:wrap;align-items:center}@media(max-width:500px){main{padding:12px}.panel{padding:12px}.message{max-width:97%}}
+</style></head><body><main>
+<header><img src="/static/avitechno-logo.png" alt="AVITECHNO"><a href="/">AIOps dashboard</a></header>
+<h1>IT Support Assistant</h1><p>Employee self-service and technical troubleshooting. Advisory only; no automatic changes or ticket creation.</p>
+<div class="panel"><label for="key">API key (only if configured)</label><input id="key" type="password" autocomplete="off" placeholder="Optional for local lab">
+<p>Choose a common issue:</p><div class="topics" id="topics"></div></div>
+<div class="panel"><div id="thread" role="log" aria-live="polite" aria-label="Conversation"></div>
+<form id="form"><label for="question">Describe your issue (include error, device or application, not secrets)</label><textarea id="question" minlength="3" maxlength="1000" rows="3" required placeholder="My Outlook cannot send email..."></textarea><footer><button id="send" type="submit">Send question</button><button id="clear" type="button">Clear chat</button><small id="status" role="status"></small></footer></form>
+<p><small>History stays in this browser tab. Each question is independent; include context in follow-ups. Never enter passwords, tokens, MFA codes or private company data. Advice uses sample runbooks; verify with IT.</small></p></div></main>
+<script>
+const $=id=>document.getElementById(id);
+function message(role,content){const el=document.createElement('div');el.className='message '+role;el.textContent=(role==='user'?'You: ':'AVITECHNO: ')+content;$('thread').append(el);el.scrollIntoView({block:'nearest'});return el}
+const welcome=()=>message('assistant','Hello! I can help with Outlook, Teams, Wi-Fi, VPN, printers, Windows, cloud and technical IT issues. What is happening?');
+welcome();
+for(const [label,q] of [['Outlook email','Outlook cannot send or receive email'],['Teams audio','Teams microphone not working'],['Wi-Fi','Wi-Fi connected but no internet'],['VPN','VPN cannot connect'],['Password','Windows account locked'],['Printer','Printer offline'],['Kubernetes','Kubernetes pod CrashLoopBackOff']]){
+ const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{$('question').value=q;$('question').focus()};$('topics').append(b)
+}
+$('clear').onclick=()=>{$('thread').replaceChildren();welcome();$('question').value=''};
+$('form').onsubmit=async e=>{
+ e.preventDefault();const q=$('question').value.trim();if(q.length<3 || $('send').disabled)return;
+ message('user',q);$('question').value='';$('send').disabled=true;$('clear').disabled=true;$('status').textContent='Searching runbooks and preparing a response...';
+ const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),420000);
+ try{
+  const r=await fetch('/ask',{method:'POST',headers:{'Content-Type':'application/json','X-API-Key':$('key').value},body:JSON.stringify({question:q}),signal:controller.signal});
+  if(!r.ok)throw new Error(r.status===401?'Invalid API key':'Request failed ('+r.status+')');
+  const j=await r.json();const el=message('assistant',j.answer+'\n\nMode: '+j.mode+' | '+(j.answer_type||'no matching runbook')+'\nCheck with IT before administrative changes.');
+  for(const s of j.sources||[]){const d=document.createElement('details'),h=document.createElement('summary'),p=document.createElement('p');h.textContent=s.id+' - '+s.title+' (similarity '+s.score+')';p.textContent=s.text;d.append(h,p);el.append(d)}
+ }catch(err){message('assistant','Unable to complete the request. '+(err.name==='AbortError'?'Request timed out.':err.message)+'. Please retry or contact IT.')}
+ finally{clearTimeout(timer);$('send').disabled=false;$('clear').disabled=false;$('status').textContent='';$('question').focus();$('thread').scrollTop=$('thread').scrollHeight}
+};
+</script></body></html>

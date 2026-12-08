@@ -1,10 +1,202 @@
 [
- {"id":"RB-001","title":"High CPU and memory pressure","text":"Check process utilization and recent deployment changes. Confirm whether CPU or memory saturation is sustained. Capture process metrics and logs before restarting anything. Scale replicas if capacity and policy permit. Escalate to application owners if a memory leak is suspected."},
- {"id":"RB-002","title":"WAN packet loss and high latency","text":"Compare interface errors, packet loss, latency and VPN tunnel state at both sites. Test connectivity to next hop and remote subnet. Check routing changes, ISP status and firewall logs. Escalate to network operations with timestamps and affected services."},
- {"id":"RB-003","title":"Disk capacity incident","text":"Check filesystem capacity, growth rate, inode usage and log rotation. Identify the largest directories without deleting data. Verify backup and retention policy before cleanup. Request storage expansion through change management."},
- {"id":"RB-004","title":"Application errors and failed deployments","text":"Correlate HTTP 5xx rates with deployment timestamps. Inspect health checks, application logs and dependency status. If a release is confirmed as the cause, request an approved rollback to the previous verified version."},
- {"id":"RB-005","title":"ML data drift review","text":"Compare recent feature distributions against the training baseline. Validate input schema and preprocessing before retraining. Obtain labeled outcomes, evaluate the candidate on a holdout set, review quality and fairness, then promote through approval."},
- {"id":"RB-006","title":"Ransomware and suspicious endpoint activity","text":"Escalate to the security incident response team. Use approved isolation procedures and preserve evidence. Do not delete files or disable security controls. Confirm scope, containment approval and recovery readiness."},
- {"id":"RB-007","title":"Model deployment rollback","text":"Compare canary metrics, prediction errors, latency and application availability with the previous version. Stop promotion if a quality gate fails. Roll back the immutable image to an approved known-good digest. Record the incident and owner."},
- {"id":"RB-008","title":"Identity and Microsoft 365 outage","text":"Confirm service health and scope of affected users. Check authentication logs, conditional access results, DNS and hybrid identity sync status. Never reset passwords or modify security policies without authorized change approval."}
+  {
+    "id": "RB-001",
+    "title": "High CPU and memory pressure",
+    "text": "Check process utilization and recent deployment changes. Confirm whether CPU or memory saturation is sustained. Capture process metrics and logs before restarting anything. Scale replicas if capacity and policy permit. Escalate to application owners if a memory leak is suspected."
+  },
+  {
+    "id": "RB-002",
+    "title": "WAN packet loss and high latency",
+    "text": "Compare interface errors, packet loss, latency and VPN tunnel state at both sites. Test connectivity to next hop and remote subnet. Check routing changes, ISP status and firewall logs. Escalate to network operations with timestamps and affected services."
+  },
+  {
+    "id": "RB-003",
+    "title": "Disk capacity incident",
+    "text": "Check filesystem capacity, growth rate, inode usage and log rotation. Identify the largest directories without deleting data. Verify backup and retention policy before cleanup. Request storage expansion through change management."
+  },
+  {
+    "id": "RB-004",
+    "title": "Application errors and failed deployments",
+    "text": "Correlate HTTP 5xx rates with deployment timestamps. Inspect health checks, application logs and dependency status. If a release is confirmed as the cause, request an approved rollback to the previous verified version."
+  },
+  {
+    "id": "RB-005",
+    "title": "ML data drift review",
+    "text": "Compare recent feature distributions against the training baseline. Validate input schema and preprocessing before retraining. Obtain labeled outcomes, evaluate the candidate on a holdout set, review quality and fairness, then promote through approval."
+  },
+  {
+    "id": "RB-006",
+    "title": "Ransomware and suspicious endpoint activity",
+    "text": "Escalate to the security incident response team. Use approved isolation procedures and preserve evidence. Do not delete files or disable security controls. Confirm scope, containment approval and recovery readiness."
+  },
+  {
+    "id": "RB-007",
+    "title": "Model deployment rollback",
+    "text": "Compare canary metrics, prediction errors, latency and application availability with the previous version. Stop promotion if a quality gate fails. Roll back the immutable image to an approved known-good digest. Record the incident and owner."
+  },
+  {
+    "id": "RB-008",
+    "title": "Identity and Microsoft 365 outage",
+    "text": "Confirm service health and scope of affected users. Check authentication logs, conditional access results, DNS and hybrid identity sync status. Never reset passwords or modify security policies without authorized change approval."
+  },
+  {
+    "id": "RB-009",
+    "title": "Windows password expired or account locked",
+    "text": "Check Caps Lock and keyboard layout. Use the company-approved password reset portal if enrolled. If locked, contact IT for identity verification; never share your password or one-time code."
+  },
+  {
+    "id": "RB-010",
+    "title": "Microsoft 365 Outlook cannot send receive email",
+    "text": "Check internet and Outlook on the web using your work account. Verify whether other users are affected and note the error or message delivery report. Contact IT if the web mailbox also fails; admins can review service health and message trace."
+  },
+  {
+    "id": "RB-011",
+    "title": "Outlook mailbox full quota",
+    "text": "Check mailbox storage and locate large attachments. Archive messages only according to retention policy. Ask IT to verify quota and license; do not remove business records without authorization."
+  },
+  {
+    "id": "RB-012",
+    "title": "Microsoft Teams meeting microphone camera not working",
+    "text": "Check the selected microphone, speaker and camera in Teams settings. Confirm Windows privacy permissions and close other apps using the camera. Make a test call or test in the meeting preview."
+  },
+  {
+    "id": "RB-013",
+    "title": "Microsoft Teams sign in or chat not working",
+    "text": "Try the web client using the work account. Check connectivity and whether colleagues have the same issue. Capture the sign-in error without credentials and ask IT to review service health."
+  },
+  {
+    "id": "RB-014",
+    "title": "MFA authenticator lost phone new device",
+    "text": "Use an already registered alternate sign-in method if available. Contact the help desk for identity verification and approved MFA recovery. Never approve unexpected prompts or send authentication codes."
+  },
+  {
+    "id": "RB-015",
+    "title": "OneDrive files not syncing",
+    "text": "Check the OneDrive status icon, account, available storage and file sync errors. Confirm the file exists in the web library. Avoid deleting local or cloud copies; escalate persistent sync conflicts."
+  },
+  {
+    "id": "RB-016",
+    "title": "SharePoint access denied shared document",
+    "text": "Confirm you are using the correct work account and link. Ask the document owner to grant the minimum necessary access through the approved process. Do not request anonymous public links."
+  },
+  {
+    "id": "RB-017",
+    "title": "Windows Wi-Fi connected no internet",
+    "text": "Check whether other devices are affected. Confirm Wi-Fi is enabled and connected to the correct network. Reconnect if permitted, test a known company service, and report the network name, location and error to IT."
+  },
+  {
+    "id": "RB-018",
+    "title": "Remote access VPN cannot connect",
+    "text": "Confirm internet access and the approved VPN client profile. Note error code and time; check whether MFA completed. Contact network support instead of bypassing VPN or security controls."
+  },
+  {
+    "id": "RB-019",
+    "title": "Printer offline print queue stuck",
+    "text": "Verify printer power and network connection. Select the correct printer and inspect your own queued job. Retry a test page; contact IT for shared queue or driver problems without deleting other users' jobs."
+  },
+  {
+    "id": "RB-020",
+    "title": "Windows laptop slow or freezing",
+    "text": "Save your work. Use Task Manager to note CPU, memory and disk utilization. Close unused approved applications and check available space. Restart only when work is saved and company policy allows."
+  },
+  {
+    "id": "RB-021",
+    "title": "Windows Update failed pending reboot",
+    "text": "Note update error and KB number. Check available storage and power, then follow your organization patch schedule. Ask IT about managed update policy before changing services or installing manually."
+  },
+  {
+    "id": "RB-022",
+    "title": "BitLocker recovery key screen",
+    "text": "Record the device asset number and recovery key ID, not the recovery key. Contact authorized IT support for identity and ownership checks. Do not disable encryption or attempt to bypass recovery."
+  },
+  {
+    "id": "RB-023",
+    "title": "Windows disk space full C drive",
+    "text": "Review storage categories and temporary files using approved Windows tools. Move personal work files to approved storage if policy permits. Do not delete system folders or business records; ask IT for capacity support."
+  },
+  {
+    "id": "RB-024",
+    "title": "Remote Desktop RDP cannot connect",
+    "text": "Confirm the assigned device is online, the approved VPN is connected, and the hostname is correct. Record the RDP error and time. IT should check authorized access and network reachability; never expose RDP publicly."
+  },
+  {
+    "id": "RB-025",
+    "title": "DNS name resolution website not opening",
+    "text": "Compare access by hostname across affected devices. IT can check DNS server settings and use nslookup against approved resolvers. Record results before changing DNS configuration."
+  },
+  {
+    "id": "RB-026",
+    "title": "DHCP IP address 169.254 connectivity",
+    "text": "Check cable or Wi-Fi link and whether nearby devices are affected. IT can inspect ipconfig output, DHCP scope capacity and relay status. Do not assign random static addresses."
+  },
+  {
+    "id": "RB-027",
+    "title": "Active Directory domain logon group policy issue",
+    "text": "Check connectivity to the corporate network and note the sign-in or policy error. IT can inspect domain controller health, DNS, time synchronization and policy event logs. Changes require authorization."
+  },
+  {
+    "id": "RB-028",
+    "title": "Entra ID Conditional Access sign in blocked",
+    "text": "Capture the error code, timestamp and affected application. IT can review Entra sign-in logs and policy evaluation using authorized access. Do not disable MFA or Conditional Access to resolve access."
+  },
+  {
+    "id": "RB-029",
+    "title": "Azure virtual machine unavailable",
+    "text": "Check Azure resource health, VM power state and recent changes. Review boot diagnostics and authorized network rules. Escalate to the cloud owner before restarting or changing access."
+  },
+  {
+    "id": "RB-030",
+    "title": "AWS EC2 instance unreachable",
+    "text": "Check instance state, status checks and recent network changes. Authorized admins can review routing, security groups and system logs. Do not open remote administration ports to the internet."
+  },
+  {
+    "id": "RB-031",
+    "title": "Linux service unavailable systemd",
+    "text": "Authorized administrators can inspect systemctl status SERVICE and journalctl -u SERVICE for errors. Check dependencies and disk space. Capture evidence before an approved restart."
+  },
+  {
+    "id": "RB-032",
+    "title": "Docker container exits or unhealthy",
+    "text": "Inspect docker ps -a, docker logs and container health status. Review image version, configuration and resource limits without displaying secrets. Replace or restart only through the approved deployment process."
+  },
+  {
+    "id": "RB-033",
+    "title": "Kubernetes pod CrashLoopBackOff",
+    "text": "Inspect kubectl get pods, describe pod, previous container logs and events in the affected namespace. Check probes, configuration and resource limits. Request a reviewed rollback if a bad release is confirmed."
+  },
+  {
+    "id": "RB-034",
+    "title": "Kubernetes ImagePullBackOff",
+    "text": "Review pod events, image reference, registry availability and authorized pull credentials. Confirm the intended tag or digest and image pull policy. Do not expose registry tokens in logs."
+  },
+  {
+    "id": "RB-035",
+    "title": "SQL database connection timeout",
+    "text": "Check application error timestamps, database availability, network route and connection pool utilization. Authorized DBAs can review active sessions and server logs. Do not run destructive statements or restart without approval."
+  },
+  {
+    "id": "RB-036",
+    "title": "Backup job failed restore recovery",
+    "text": "Review backup job status, capacity, connectivity and last successful recovery point. Escalate to backup owners; validate recovery using an approved restore test in an isolated environment."
+  },
+  {
+    "id": "RB-037",
+    "title": "Phishing suspicious email attachment link",
+    "text": "Do not click links, open attachments or reply. Use the approved report-phishing feature or contact security. If credentials were entered, contact security promptly and follow their instructions."
+  },
+  {
+    "id": "RB-038",
+    "title": "New employee laptop onboarding Microsoft 365",
+    "text": "Confirm approved onboarding ticket, manager, start date and role. IT can assign least-privilege access, approved software, endpoint management and security enrollment. Verify access with the employee before closure."
+  },
+  {
+    "id": "RB-039",
+    "title": "Endpoint antivirus EDR security alert",
+    "text": "Do not disable endpoint protection or delete suspicious evidence. Contact the security team with device ID, alert time and observed symptoms. Follow authorized incident response directions."
+  },
+  {
+    "id": "RB-040",
+    "title": "SSL TLS certificate expired browser warning",
+    "text": "Do not bypass certificate warnings. Record hostname, timestamp and warning details. Authorized service owners can inspect certificate validity, hostname coverage and trust chain and renew through approved change management."
+  }
 ]

@@ -55,7 +55,7 @@ jobs:
 
       - name: Verify FAISS retrieval in serving image
         run: |
-          docker run --rm -e AI_PROVIDER=local -e VECTOR_BACKEND=faiss --entrypoint python "$IMAGE" -c "import faiss; from app.rag import KnowledgeBase; kb=KnowledgeBase(); assert kb.index.ntotal==8; assert kb.ask('WAN packet loss VPN latency')['sources'][0]['id']=='RB-002'; print('FAISS validation PASSED:', faiss.__version__)"
+          docker run --rm -e AI_PROVIDER=local -e VECTOR_BACKEND=faiss --entrypoint python "$IMAGE" -c "import faiss; from app.rag import KnowledgeBase; kb=KnowledgeBase(); assert kb.index.ntotal==len(kb.docs) and len(kb.docs)>=40; assert kb.ask('WAN packet loss VPN latency')['sources'][0]['id']=='RB-002'; print('FAISS validation PASSED:', faiss.__version__)"
 
       - name: Smoke test container
         run: |
@@ -115,4 +115,5 @@ jobs:
       - name: Logout from registry
         if: always()
         run: docker logout ghcr.io
+
 
