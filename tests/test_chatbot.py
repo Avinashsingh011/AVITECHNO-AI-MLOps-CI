@@ -40,4 +40,4 @@ class ChatbotTests(unittest.TestCase):
             r=c.get('/chatbot')
             self.assertEqual(r.status_code,200)
             self.assertIn('IT Support Assistant',r.text)
-            self.assertIn('/ask',r.text)
+            self.assertIn('/chat',r.text)

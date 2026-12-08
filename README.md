@@ -258,3 +258,47 @@ benchmark results. `--limit` cannot be used with the regression gate.
 Remove LLM_MAX_TOKENS from your environment to restore the default API
 generation behavior. A timeout does not prove a retrieval or model-quality
 failure, but it must be counted as an operational failure.
+
+## Multi-turn IT support chatbot
+
+The chatbot at `/chatbot` now sends a bounded client-carried conversation
+to `POST /chat`. Existing `POST /ask` remains single-turn and unchanged.
+The browser keeps at most four successful exchanges (initial topic and
+three most recent exchanges) in memory, not localStorage, cookies or a
+server-side conversation database. Different tabs do not share memory,
+and replicas need neither sticky sessions nor a shared session store.
+
+Choose **Auto-detect follow-up**, **Follow up on previous question** or
+**Start a new topic** before sending. Auto mode uses a small English
+heuristic, not an LLM classifier. For ambiguous questions, Hindi/Hinglish
+or missed follow-up detection, select the explicit follow-up option.
+New topics reset the active context after successful completion. Clear
+chat, reload, or API key change clears local conversation memory. Earlier
+visible transcript messages may remain until Clear chat.
+
+For follow-ups, retrieval searches the previous topic question plus the
+current question; API generation receives bounded prior exchanges as
+untrusted context, not evidence. It still requires current retrieved
+runbook citations. Local TF-IDF mode returns excerpts rather than tailored
+LLM answers. Requests use the existing API-key policy and are counted under
+the existing ask metrics. Client-carried history is not authenticated
+server-side memory, cannot be trusted as instructions, and is sent to the
+configured model in API mode. No server-side history retention is added.
+Enterprise identity/RBAC and per-document permissions remain future work.
+
+Example using the local lab:
+
+```powershell
+$body = @{
+    question = "What next?"
+    history = @(@{question="WAN packet loss VPN latency"; answer="Check VPN tunnel state."})
+    context_mode = "follow_up"
+} | ConvertTo-Json -Depth 5
+Invoke-RestMethod -Uri "http://127.0.0.1:8011/chat" -Method Post -ContentType "application/json" -Body $body
+```
+
+Expected: context_used true, history_turns_used 1, RB-002 retrieved.
+No history in a later request means no memory is reused. The tests use
+offline TF-IDF and a mock LLM and validate bounds, context isolation,
+authorization and fabricated-citation fallback. This does not prove full
+adversarial resistance or provide enterprise SSO.

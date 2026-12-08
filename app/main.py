@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.openapi.docs import get_swagger_ui_html, get_redoc_html
 from pydantic import BaseModel, Field
 from app.rag import KnowledgeBase
+from app.conversation import ChatRequest, chat as contextual_chat
 from ml.train import ART, FEATURES
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -96,6 +97,19 @@ def ask(q:Question):
         record('ask',start,True)
         raise HTTPException(502,'Knowledge service unavailable')
     record('ask',start); return result
+@app.post('/chat',dependencies=[Depends(auth)])
+def chat(q:ChatRequest):
+    start=time.perf_counter()
+    try:
+        result=contextual_chat(KB,q)
+    except Exception as exc:
+        import logging
+        logging.getLogger(__name__).error("Chat failure: %s",type(exc).__name__)
+        record('ask',start,True)
+        raise HTTPException(502,'Knowledge service unavailable')
+    record('ask',start)
+    return result
+
 @app.get('/drift',dependencies=[Depends(auth)])
 def drift():
     with lock: x=np.array(recent)
